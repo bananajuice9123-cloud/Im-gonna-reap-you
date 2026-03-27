@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P2P ProChat</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --bg: #1a1a1a;
+            --card: #2d2d2d;
+            --accent: #007bff;
+            --text: #f0f0f0;
+            --me: #0056b3;
+            --them: #444;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: var(--bg); 
+            color: var(--text);
+            display: flex; justify-content: center; align-items: center; 
+            height: 100vh; margin: 0;
+        }
+
+        .chat-container {
+            width: 400px; background: var(--card);
+            border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        header { padding: 15px; background: #222; border-bottom: 1px solid #444; text-align: center; }
+        
+        #chat-box { 
+            flex: 1; height: 400px; padding: 15px; 
+            overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+        }
+
+        .msg { padding: 8px 12px; border-radius: 15px; max-width: 80%; word-wrap: break-word; }
+        .msg.me { align-self: flex-end; background: var(--me); color: white; border-bottom-right-radius: 2px; }
+        .msg.them { align-self: flex-start; background: var(--them); border-bottom-left-radius: 2px; }
+        .msg.system { align-self: center; background: none; font-size: 0.8em; color: #888; }
+
+        .input-area { padding: 15px; display: flex; gap: 8px; background: #222; }
+        input { 
+            flex: 1; padding: 10px; border-radius: 5px; border: 1px solid #444; 
+            background: #333; color: white; outline: none;
+        }
+        button { 
+            padding: 10px 15px; border: none; border-radius: 5px; 
+            background: var(--accent); color: white; cursor: pointer; font-weight: bold;
+        }
+        button:hover { opacity: 0.9; }
+
+        .status-bar { font-size: 0.75em; padding: 5px 15px; background: #111; color: #aaa; }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <header>
+        <strong>P2P Messenger</strong>
+        <div style="font-size: 0.8em; color: #007bff;">ID: <span id="my-id">...</span></div>
+    </header>
+
+    <div class="status-bar" id="status">Status: Waiting for PeerJS...</div>
+
+    <div id="chat-box">
+        <div class="msg system">Share your ID to start chatting!</div>
+    </div>
+
+    <div class="input-area">
+        <input type="text" id="peer-id-input" placeholder="Enter Friend's ID">
+        <button onclick="connectToPeer()">Connect</button>
+    </div>
+
+    <div class="input-area" style="border-top: 1px solid #333;">
+        <input type="text" id="message-input" placeholder="Type message..." onkeypress="handleKey(event)">
+        <button onclick="sendMessage()">Send</button>
+    </div>
+</div>
+
+<script>
+    const peer = new Peer();
+    let conn;
+
+    peer.on('open', (id) => {
+        document.getElementById('my-id').innerText = id;
+        document.getElementById('status').innerText = "Status: Ready (Online)";
+    });
+
+    // Handle incoming connections
+    peer.on('connection', (connection) => {
+        conn = connection;
+        setupChat();
+    });
+
+    function connectToPeer() {
+        const peerId = document.getElementById('peer-id-input').value;
+        if (!peerId) return;
+        conn = peer.connect(peerId);
+        setupChat();
+    }
+
+    function setupChat() {
+        conn.on('open', () => {
+            document.getElementById('status').innerText = "Status: Connected to Peer";
+            appendMessage("System", "Handshake successful! Type away.", "system");
+            
+            conn.on('data', (data) => {
+                appendMessage("Them", data, "them");
+            });
+        });
+
+        conn.on('close', () => {
+            document.getElementById('status').innerText = "Status: Disconnected";
+        });
+    }
+
+    function sendMessage() {
+        const input = document.getElementById('message-input');
+        const msg = input.value;
+        if (msg && conn && conn.open) {
+            conn.send(msg);
+            appendMessage("Me", msg, "me"); // Display our own message
+            input.value = "";
+        }
+    }
+
+    function handleKey(e) {
+        if (e.key === 'Enter') sendMessage();
+    }
+
+    function appendMessage(user, text, type) {
+        const box = document.getElementById('chat-box');
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `msg ${type}`;
+        msgDiv.innerText = text;
+        box.appendChild(msgDiv);
+        box.scrollTop = box.scrollHeight; // Auto-scroll to bottom
+    }
+</script>
+
+</body>
+</html>
